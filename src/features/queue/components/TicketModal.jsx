@@ -18,8 +18,8 @@ function TicketModal({ ticket, onClose, title = 'Tiket Antrean Digital' }) {
     ['Penjamin', ticket.payment],
   ];
 
-  const handleDownload = () => {
-    downloadTicketPNG(ticket);
+  const handleDownload = async () => {
+    await downloadTicketPNG(ticket);
     showToast(`Tiket ${ticket.number} berhasil diunduh.`);
   };
 

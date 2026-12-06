@@ -13,6 +13,7 @@ import {
 import { useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import StatusBadge from '../../../components/StatusBadge';
+import HkbpLogo from '../../../components/HkbpLogo';
 import { BOOKING_RANGE_DAYS, DOCTORS, getPoliById, POLIES } from '../../../data/hospitalData';
 import {
   addDays,
@@ -156,8 +157,15 @@ function HomePage() {
 
         <div className="flex flex-col justify-between rounded-2xl bg-brand-500 p-6 text-white shadow-sm sm:p-7 lg:col-span-4">
           <div>
-            <div className="mb-5 flex h-10 w-10 items-center justify-center rounded-xl bg-white/10">
-              <FiHeart className="h-5 w-5" />
+            <div className="mb-5 flex items-center gap-3">
+              <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white p-1.5">
+                <HkbpLogo className="h-full w-full" />
+              </span>
+              <span className="text-xs leading-tight font-semibold text-white/85">
+                Rumah Sakit Umum
+                <br />
+                HKBP Balige
+              </span>
             </div>
             <h2 className="text-xl font-bold">Melayani dengan kasih.</h2>
             <p className="mt-2 text-sm leading-relaxed text-white/80">

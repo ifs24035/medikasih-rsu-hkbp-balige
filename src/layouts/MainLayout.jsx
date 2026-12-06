@@ -15,6 +15,7 @@ import {
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Logo from '../components/Logo';
+import HkbpLogo from '../components/HkbpLogo';
 import PageLoading from '../components/PageLoading';
 import { asyncLogout } from '../features/auth/states/action';
 import { buildNotifications } from '../features/notifications/buildNotifications';
@@ -95,12 +96,15 @@ function MainLayout() {
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
         <div className="container-page flex h-16 items-center justify-between gap-4 lg:h-20">
-          <Link to="/" aria-label="MediKasih - Beranda" className="flex shrink-0 items-center gap-3">
+          <Link to="/" aria-label="MediKasih RSU HKBP Balige - Beranda" className="flex shrink-0 items-center gap-2.5 sm:gap-3">
             <Logo className="h-8 sm:h-9 lg:h-10" />
-            <span className="hidden border-l border-slate-200 pl-3 text-[11px] leading-tight font-semibold text-slate-500 xl:block">
-              RSU HKBP
-              <br />
-              Balige
+            <span className="flex items-center gap-2 border-l border-slate-200 pl-2.5 sm:pl-3">
+              <HkbpLogo className="h-8 w-8 sm:h-9 sm:w-9" />
+              <span className="hidden text-[11px] leading-tight font-semibold text-slate-500 sm:block">
+                RSU HKBP
+                <br />
+                Balige
+              </span>
             </span>
           </Link>
 
@@ -253,7 +257,10 @@ function MainLayout() {
         </div>
 
         <footer className="mt-6 flex flex-col items-center justify-between gap-2 border-t border-slate-200/80 pt-5 text-center text-xs text-slate-400 sm:flex-row sm:text-left">
-          <p>© {new Date().getFullYear()} MediKasih RSU HKBP Balige. Melayani dengan kasih.</p>
+          <p className="flex items-center gap-2">
+            <HkbpLogo className="h-5 w-5" />
+            © {new Date().getFullYear()} MediKasih · Rumah Sakit Umum HKBP Balige. Melayani dengan kasih.
+          </p>
           <p>Jadwal poli bersumber dari data RSU HKBP Balige · Antrean merupakan simulasi.</p>
         </footer>
       </div>

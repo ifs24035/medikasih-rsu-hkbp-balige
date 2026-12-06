@@ -2,7 +2,7 @@ import { parseISODate, formatLongDate } from './dateHelper';
 import { formatHours } from './scheduleHelper';
 
 // Membuat gambar PNG tiket antrean menggunakan Canvas lalu mengunduhnya
-export const downloadTicketPNG = (ticket) => {
+export const downloadTicketPNG = async (ticket) => {
   const canvas = document.createElement('canvas');
   const scale = 2;
   const w = 440;
@@ -26,6 +26,20 @@ export const downloadTicketPNG = (ticket) => {
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.font = '12px sans-serif';
   ctx.fillText('Melayani dengan kasih.', 28, 88);
+  // Logo HKBP di pojok kanan atas header tiket
+  try {
+    const logo = new Image();
+    logo.src = '/logo-hkbp.png';
+    await logo.decode();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(w - 86, 24, 60, 60, 12);
+    else ctx.rect(w - 86, 24, 60, 60);
+    ctx.fill();
+    ctx.drawImage(logo, w - 80, 30, 48, 48);
+  } catch {
+    // jika logo gagal dimuat, tiket tetap dibuat tanpa logo
+  }
 
   ctx.fillStyle = '#F8FAFC';
   ctx.strokeStyle = '#E2E8F0';
