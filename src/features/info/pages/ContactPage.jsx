@@ -1,6 +1,7 @@
 import { FiActivity, FiClock, FiMail, FiMapPin, FiPhone } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
 import PageHeader from '../../../components/PageHeader';
+import { HOSPITAL, toTelLink } from '../../../data/hospitalData';
 import { showToast } from '../../../helpers/toolsHelper';
 
 function ContactPage() {
@@ -10,21 +11,39 @@ function ContactPage() {
     showToast('Pesan Anda telah terkirim ke tim informasi MediKasih.');
   };
 
+  const contactCards = [
+    {
+      icon: FiPhone,
+      title: 'Telepon rumah sakit',
+      content: HOSPITAL.phones.map((phone) => (
+        <a key={phone} href={toTelLink(phone)} className="block hover:text-brand-600 hover:underline">
+          {phone}
+        </a>
+      )),
+    },
+    {
+      icon: FiMail,
+      title: 'Email informasi',
+      content: (
+        <a href={`mailto:${HOSPITAL.email}`} className="break-all hover:text-brand-600 hover:underline">
+          {HOSPITAL.email}
+        </a>
+      ),
+    },
+    { icon: FiActivity, title: 'Layanan darurat', content: 'IGD siap melayani 24 jam.', accent: true },
+  ];
+
   return (
     <div className="animate-fade-in space-y-6">
       <PageHeader title="Kontak" description="Kami siap membantu Anda menemukan informasi dan layanan yang tepat." crumbs={[{ label: 'Kontak' }]} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {[
-          { icon: FiPhone, title: 'Telepon rumah sakit', text: 'Nomor resmi belum ditambahkan.' },
-          { icon: FiMail, title: 'Email informasi', text: 'Alamat email resmi belum ditambahkan.' },
-          { icon: FiActivity, title: 'Layanan darurat', text: 'IGD siap melayani 24 jam.', accent: true },
-        ].map(({ icon: Icon, title, text, accent }) => (
+        {contactCards.map(({ icon: Icon, title, content, accent }) => (
           <div key={title} className="card p-5">
             <p className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Icon className={`h-4 w-4 ${accent ? 'text-accent-500' : 'text-brand-500'}`} /> {title}
             </p>
-            <p className="mt-2 text-xs text-slate-500">{text}</p>
+            <div className="mt-2 space-y-0.5 text-xs text-slate-500">{content}</div>
           </div>
         ))}
       </div>
@@ -72,10 +91,22 @@ function ContactPage() {
         <div className="space-y-4 lg:col-span-4">
           <div className="rounded-2xl bg-brand-500 p-6 text-white">
             <h3 className="flex items-center gap-2 text-base font-bold"><FiMapPin className="h-4 w-4" /> Kunjungi RSU HKBP Balige</h3>
-            <p className="mt-4 text-sm font-semibold">Balige, Kabupaten Toba<br />Sumatera Utara</p>
-            <p className="mt-3 text-xs leading-relaxed text-white/80">
-              Alamat lengkap dan tautan peta akan ditambahkan setelah informasi resmi tersedia.
+            <p className="mt-4 text-sm font-semibold">
+              {HOSPITAL.address}
+              <br />
+              Kode Pos {HOSPITAL.postalCode}, {HOSPITAL.province}
             </p>
+            <p className="mt-3 text-xs leading-relaxed text-white/80">
+              {HOSPITAL.fullName}. Gunakan peta untuk petunjuk arah menuju rumah sakit.
+            </p>
+            <a
+              href={HOSPITAL.mapsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-brand-600 hover:bg-brand-50"
+            >
+              <FiMapPin className="h-3.5 w-3.5" /> Buka di Google Maps
+            </a>
           </div>
           <div className="card space-y-3 p-5">
             <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900"><FiClock className="h-4 w-4 text-brand-500" /> Jam pelayanan</h3>

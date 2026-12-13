@@ -16,6 +16,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Logo from '../components/Logo';
 import HkbpLogo from '../components/HkbpLogo';
+import { HOSPITAL } from '../data/hospitalData';
 import PageLoading from '../components/PageLoading';
 import { asyncLogout } from '../features/auth/states/action';
 import { buildNotifications } from '../features/notifications/buildNotifications';
@@ -257,7 +258,11 @@ function MainLayout() {
           </Link>
         </div>
 
-        <footer className="mt-6 flex flex-col items-center justify-between gap-2 border-t border-slate-200/80 pt-5 text-center text-xs text-slate-400 sm:flex-row sm:text-left">
+        <p className="mt-6 text-center text-xs leading-relaxed text-slate-500 sm:text-left">
+          <strong className="text-slate-700">{HOSPITAL.fullName}</strong> · {HOSPITAL.address} {HOSPITAL.postalCode} · Telp.{' '}
+          {HOSPITAL.phones.join(' / ')} · {HOSPITAL.email}
+        </p>
+        <footer className="mt-3 flex flex-col items-center justify-between gap-2 border-t border-slate-200/80 pt-5 text-center text-xs text-slate-400 sm:flex-row sm:text-left">
           <p className="flex items-center gap-2">
             <HkbpLogo className="h-5 w-5" />
             © {new Date().getFullYear()} MediKasih · Rumah Sakit Umum HKBP Balige. Melayani dengan kasih.

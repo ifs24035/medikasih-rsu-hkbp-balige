@@ -12,7 +12,15 @@ export const HOSPITAL = {
   tagline: 'Melayani dengan kasih.',
   city: 'Balige, Kabupaten Toba',
   province: 'Sumatera Utara',
+  address: 'Jalan Gereja No. 17, Balige – Toba',
+  postalCode: '22314',
+  phones: ['0852-7655-3672', '0853-5884-8964'],
+  email: 'rshkbp@yahoo.co.id',
+  mapsUrl: 'https://www.google.com/maps/search/?api=1&query=RSU+HKBP+Balige+Jalan+Gereja+No.+17+Balige',
 };
+
+// Ubah "0852-7655-3672" menjadi "tel:+6285276553672" agar bisa langsung ditelepon dari HP
+export const toTelLink = (phone) => `tel:+62${phone.replace(/\D/g, '').replace(/^0/, '')}`;
 
 // Layanan yang buka 24 jam (tidak memerlukan janji temu)
 export const SERVICES_24H = [
