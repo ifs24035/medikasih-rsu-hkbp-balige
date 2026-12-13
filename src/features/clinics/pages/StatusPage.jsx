@@ -5,16 +5,15 @@ import { Link } from 'react-router-dom';
 import PageHeader from '../../../components/PageHeader';
 import StatusBadge from '../../../components/StatusBadge';
 import { POLIES } from '../../../data/hospitalData';
-import { formatClock, formatLongDate, minutesOfDay, startOfDay, toISODate } from '../../../helpers/dateHelper';
+import { formatClock, formatLongDate, startOfDay, toISODate } from '../../../helpers/dateHelper';
 import {
   countBookings,
   formatHours,
   formatQueueNumber,
   getPoliStatusNow,
   getQuotaInfo,
-  slotStartMinutes,
+  getServingNumber,
 } from '../../../helpers/scheduleHelper';
-import { MINUTES_PER_PATIENT } from '../../../data/hospitalData';
 import useNow from '../../../hooks/useNow';
 
 const FILTERS = [
@@ -43,8 +42,8 @@ function StatusPage() {
             startOfDay(now),
             countBookings(tickets, status.entry.doctor.id, iso),
           );
-          const n = Math.floor((minutesOfDay(now) - slotStartMinutes(status.entry.slot)) / MINUTES_PER_PATIENT) + 1;
-          serving = formatQueueNumber(poli.prefix, Math.max(1, Math.min(n, Math.max(1, quota.filled))));
+          const n = getServingNumber(status.entry.doctor.id, iso, status.entry.baseSlot || status.entry.slot, now, quota.filled);
+          serving = n ? formatQueueNumber(poli.prefix, n) : null;
         }
         return { poli, status, serving };
       }),
@@ -54,7 +53,7 @@ function StatusPage() {
   const filtered = rows.filter(({ poli, status }) => {
     const q = query.trim().toLowerCase();
     const matchQ = !q || poli.name.toLowerCase().includes(q) || poli.doctors.some((d) => d.name.toLowerCase().includes(q));
-    const matchF = filter === 'all' || status.type === filter || (filter === 'closed' && status.type === 'oncall');
+    const matchF = filter === 'all' || status.type === filter || (filter === 'closed' && ['oncall', 'absent'].includes(status.type));
     return matchQ && matchF;
   });
 

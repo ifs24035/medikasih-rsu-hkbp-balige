@@ -1,5 +1,6 @@
-import { diffInDays, formatLongDate, parseISODate, startOfDay } from '../../helpers/dateHelper';
-import { formatHours } from '../../helpers/scheduleHelper';
+import { getActiveAnnouncements, sessionKey } from '../../helpers/adminConfig';
+import { diffInDays, formatLongDate, parseISODate, startOfDay, toISODate } from '../../helpers/dateHelper';
+import { formatHours, getEffectiveSlot } from '../../helpers/scheduleHelper';
 
 const SYSTEM_NOTIFICATIONS = [
   {
@@ -40,8 +41,9 @@ const SYSTEM_NOTIFICATIONS = [
   },
 ];
 
-export const buildNotifications = (tickets, now = new Date()) => {
+export const buildNotifications = (tickets, config = null, now = new Date()) => {
   const today = startOfDay(now);
+  const overrides = config?.overrides || {};
   const fromTickets = tickets.flatMap((t) => {
     const date = parseISODate(t.date);
     const diff = diffInDays(date, today);
@@ -51,13 +53,62 @@ export const buildNotifications = (tickets, now = new Date()) => {
       items.push({
         id: `cancel-${t.id}`,
         category: 'kunjungan',
-        title: `Janji temu ${t.number} dibatalkan`,
-        desc: `Kunjungan ke ${t.doctorName} pada ${when} telah dibatalkan.`,
+        title: `Janji temu ${t.number} dibatalkan${t.cancelledBy === 'admin' ? ' oleh rumah sakit' : ''}`,
+        desc: t.cancelledBy === 'admin'
+          ? `Kunjungan ke ${t.doctorName} pada ${when} dibatalkan petugas. ${t.cancelReason || ''} Mohon maaf atas ketidaknyamanannya.`
+          : `Kunjungan ke ${t.doctorName} pada ${when} telah dibatalkan.`,
         link: '/janji-temu',
         linkText: 'Buat janji baru',
         time: 'Dibatalkan',
       });
       return items;
+    }
+    if (t.status === 'served') {
+      items.push({
+        id: `served-${t.id}`,
+        category: 'kunjungan',
+        title: `Pemeriksaan ${t.number} selesai`,
+        desc: `Terima kasih telah berkunjung ke Poli ${t.poliName}. Semoga lekas sehat.`,
+        link: '/antrean',
+        linkText: 'Lihat riwayat',
+        time: 'Selesai',
+      });
+      return items;
+    }
+    if (t.status === 'noshow') {
+      items.push({
+        id: `noshow-${t.id}`,
+        category: 'kunjungan',
+        title: `Nomor ${t.number} tidak hadir saat dipanggil`,
+        desc: `Petugas Poli ${t.poliName} menandai Anda tidak hadir. Silakan hubungi loket atau buat janji baru.`,
+        link: '/janji-temu',
+        linkText: 'Buat janji baru',
+        time: 'Tidak hadir',
+      });
+      return items;
+    }
+    const override = diff >= 0 ? overrides[sessionKey(t.doctorId, t.date)] : null;
+    if (override?.status === 'absent') {
+      items.push({
+        id: `absent-${t.id}-${override.updatedAt}`,
+        category: 'kunjungan',
+        title: `Penting: ${t.doctorName} berhalangan`,
+        desc: `Praktik pada ${formatLongDate(date)} ditiadakan. ${override.note || ''} Silakan batalkan tiket ${t.number} dan pilih jadwal lain.`,
+        link: '/antrean',
+        linkText: 'Kelola janji temu',
+        time: 'Perubahan jadwal',
+      });
+    } else if (override?.status === 'late') {
+      const slot = getEffectiveSlot({ start: t.start, end: t.end }, override);
+      items.push({
+        id: `late-${t.id}-${override.updatedAt}`,
+        category: 'kunjungan',
+        title: `${t.doctorName} terlambat ±${override.delay} menit`,
+        desc: `Praktik ${formatLongDate(date)} diperkirakan mulai ${formatHours(slot)} WIB. ${override.note || ''}`,
+        link: '/antrean',
+        linkText: 'Pantau antrean',
+        time: 'Perubahan jadwal',
+      });
     }
     if (diff === 0) {
       items.push({
@@ -91,5 +142,16 @@ export const buildNotifications = (tickets, now = new Date()) => {
     });
     return items;
   });
-  return [...fromTickets, ...SYSTEM_NOTIFICATIONS];
+  const announcements = config
+    ? getActiveAnnouncements(config, toISODate(today)).map((a) => ({
+        id: `ann-${a.id}`,
+        category: 'layanan',
+        title: a.level === 'penting' ? `Penting: ${a.title}` : a.title,
+        desc: a.message,
+        link: '/',
+        linkText: 'Lihat beranda',
+        time: 'Pengumuman RS',
+      }))
+    : [];
+  return [...fromTickets, ...announcements, ...SYSTEM_NOTIFICATIONS];
 };

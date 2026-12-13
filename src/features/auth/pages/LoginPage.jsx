@@ -87,6 +87,12 @@ function LoginPage() {
           Daftar pasien baru
         </Link>
       </p>
+      <p className="mt-2 text-center text-xs text-slate-400">
+        Petugas rumah sakit?{' '}
+        <Link to="/admin/login" className="font-semibold text-slate-500 hover:text-brand-600 hover:underline">
+          Masuk ke panel admin
+        </Link>
+      </p>
     </AuthShell>
   );
 }

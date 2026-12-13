@@ -1,11 +1,10 @@
+import { DOCTORS, getDoctorById, getPoliById, POLIES } from '../data/hospitalData';
 import {
-  DOCTORS,
-  getDoctorById,
-  getPoliById,
-  MINUTES_PER_PATIENT,
-  POLIES,
-  SESSION_QUOTA,
-} from '../data/hospitalData';
+  getMinutesPerPatient,
+  getOverride,
+  getQueueControl,
+  getSessionQuota,
+} from './adminConfig';
 import {
   diffInDays,
   formatTime,
@@ -19,6 +18,19 @@ import {
 
 // Sesi "s.d. selesai" diasumsikan berlangsung 3 jam untuk keperluan status
 const OPEN_END_DURATION = 180;
+
+const shiftTime = (time, minutes) => {
+  if (!time || !minutes) return time;
+  const total = timeToMinutes(time) + minutes;
+  return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+};
+
+// Jam praktik efektif setelah memperhitungkan keterlambatan dokter (diatur admin)
+export const getEffectiveSlot = (slot, override) => {
+  const delay = override?.status === 'late' ? Number(override.delay) || 0 : 0;
+  if (!delay) return slot;
+  return { ...slot, start: shiftTime(slot.start, delay), end: slot.end ? shiftTime(slot.end, delay) : null, delay };
+};
 
 export const formatHours = (slot) =>
   `${formatTime(slot.start)} – ${slot.end ? formatTime(slot.end) : 'selesai'}`;
@@ -67,19 +79,22 @@ export const countBookings = (tickets, doctorId, dateISO) =>
     (t) => t.doctorId === doctorId && t.date === dateISO && t.status !== 'cancelled',
   ).length;
 
+export { hashString };
+
 export const getQuotaInfo = (doctorId, dateISO, today, bookedCount = 0) => {
   const [y, m, d] = dateISO.split('-').map(Number);
+  const quota = getSessionQuota(doctorId, dateISO);
   const daysAhead = Math.max(0, diffInDays(new Date(y, m - 1, d), today));
-  // Semakin dekat tanggalnya, semakin banyak kuota yang sudah terisi
+  // Semakin dekat tanggalnya, semakin banyak kuota yang sudah terisi (simulasi pendaftar lain)
   const factor = Math.max(0.12, 1 - daysAhead / 16);
-  const base = Math.floor(hashString(`${doctorId}|${dateISO}`) * SESSION_QUOTA * 1.2 * factor);
-  const filled = Math.min(SESSION_QUOTA, base + bookedCount);
+  const base = Math.min(quota, Math.floor(hashString(`${doctorId}|${dateISO}`) * 20 * 1.2 * factor));
+  const filled = Math.min(quota, base + bookedCount);
   return {
-    quota: SESSION_QUOTA,
+    quota,
     filled,
-    base: Math.min(SESSION_QUOTA, base),
-    remaining: SESSION_QUOTA - filled,
-    isFull: filled >= SESSION_QUOTA,
+    base,
+    remaining: Math.max(0, quota - filled),
+    isFull: filled >= quota,
   };
 };
 
@@ -90,6 +105,9 @@ export const STATUS_TYPES = {
   upcoming: { label: 'Belum dimulai', tone: 'amber' },
   full: { label: 'Kuota penuh', tone: 'red' },
   finished: { label: 'Praktik selesai', tone: 'slate' },
+  late: { label: 'Dokter terlambat', tone: 'amber' },
+  blocked: { label: 'Pendaftaran ditutup', tone: 'slate' },
+  absent: { label: 'Dokter berhalangan', tone: 'red' },
 };
 
 export const getSessionStatus = (entry, now, tickets = []) => {
@@ -104,29 +122,49 @@ export const getSessionStatus = (entry, now, tickets = []) => {
     countBookings(tickets, entry.doctor.id, entry.date),
   );
 
-  const result = (type, sub) => ({
+  const override = getOverride(entry.doctor.id, entry.date);
+  const slot = getEffectiveSlot(entry.slot, override);
+
+  const result = (type, sub, label) => ({
     type,
-    label: STATUS_TYPES[type].label,
+    label: label || STATUS_TYPES[type].label,
     sub,
     quota,
-    bookable: ['available', 'ongoing', 'upcoming'].includes(type),
+    override,
+    slot,
+    bookable: ['available', 'ongoing', 'upcoming', 'late'].includes(type),
   });
 
   if (diff < 0) return result('finished', 'Tanggal sudah lewat');
+  if (override?.status === 'absent') {
+    return result('absent', override.note || 'Praktik ditiadakan, silakan pilih jadwal lain');
+  }
 
   if (diff === 0) {
     const nowMin = minutesOfDay(now);
-    if (nowMin >= slotEndMinutes(entry.slot)) {
+    if (nowMin >= slotEndMinutes(slot)) {
       return result('finished', 'Sesi hari ini telah berakhir');
     }
+    if (override?.status === 'closed') {
+      return result('blocked', override.note || 'Pendaftaran online ditutup petugas');
+    }
     if (quota.isFull) return result('full', 'Pendaftaran ditutup');
-    if (nowMin >= slotStartMinutes(entry.slot)) {
+    if (slot.delay && nowMin < slotStartMinutes(slot)) {
+      return result('late', `Mulai ± pukul ${formatTime(slot.start)}`, `Terlambat ±${slot.delay} mnt`);
+    }
+    if (nowMin >= slotStartMinutes(slot)) {
       return result('ongoing', `Sisa ${quota.remaining} kuota`);
     }
-    return result('upcoming', `Mulai pukul ${formatTime(entry.slot.start)}`);
+    return result('upcoming', `Mulai pukul ${formatTime(slot.start)}`);
   }
 
+  if (override?.status === 'closed') {
+    return result('blocked', override.note || 'Pendaftaran online ditutup petugas');
+  }
   if (quota.isFull) return result('full', 'Pilih tanggal lain');
+  if (slot.delay) {
+    return result('late', `Mulai ± pukul ${formatTime(slot.start)} · sisa ${quota.remaining} kuota`, `Terlambat ±${slot.delay} mnt`);
+  }
   return result('available', `Sisa ${quota.remaining} dari ${quota.quota} kuota`);
 };
 
@@ -162,7 +200,11 @@ export const getPoliStatusNow = (poli, now) => {
     return { type: 'oncall', label: 'ON CALL', sub: 'Bertugas sesuai kebutuhan tindakan' };
   }
   const nowMin = minutesOfDay(now);
-  const entries = getScheduleForDate(now, { poliId: poli.id });
+  const all = getScheduleForDate(now, { poliId: poli.id }).map((e) => {
+    const override = getOverride(e.doctor.id, e.date);
+    return { ...e, override, slot: getEffectiveSlot(e.slot, override), baseSlot: e.slot };
+  });
+  const entries = all.filter((e) => e.override?.status !== 'absent');
   const ongoing = entries.find(
     (e) => nowMin >= slotStartMinutes(e.slot) && nowMin < slotEndMinutes(e.slot),
   );
@@ -179,8 +221,15 @@ export const getPoliStatusNow = (poli, now) => {
     return {
       type: 'later',
       label: `Buka ${formatTime(next.slot.start)}`,
-      sub: `${next.doctor.name}`,
+      sub: next.slot.delay ? `${next.doctor.name} · terlambat ±${next.slot.delay} mnt` : `${next.doctor.name}`,
       entry: next,
+    };
+  }
+  if (all.length && !entries.length) {
+    return {
+      type: 'absent',
+      label: 'Dokter berhalangan',
+      sub: all[0].override.note || getNextPracticeLabel(poli, now),
     };
   }
   return {
@@ -213,21 +262,39 @@ export const getSundayOnCallDoctor = (date) => {
   return doctorId ? getDoctorById(doctorId) : null;
 };
 
-// ===== Simulasi antrean berjalan untuk tiket =====
+// ===== Progres antrean untuk tiket pasien =====
+// Jika petugas sudah mengelola antrean (memanggil nomor) dari panel admin,
+// nomor yang dilayani mengikuti panel admin. Jika belum, dipakai simulasi waktu.
 export const getQueueProgress = (ticket, now) => {
   const today = startOfDay(now);
   const [y, m, d] = ticket.date.split('-').map(Number);
   const diff = diffInDays(new Date(y, m - 1, d), today);
-  const slot = { start: ticket.start, end: ticket.end };
+  const override = getOverride(ticket.doctorId, ticket.date);
+  const slot = getEffectiveSlot({ start: ticket.start, end: ticket.end }, override);
   const myNumber = ticket.queueNo;
+  const perPatient = getMinutesPerPatient();
 
   if (ticket.status === 'cancelled') {
     return { phase: 'cancelled', serving: null, ahead: null, wait: null };
+  }
+  if (ticket.status === 'served') return { phase: 'served', serving: null, ahead: 0, wait: 0 };
+  if (ticket.status === 'noshow') return { phase: 'noshow', serving: null, ahead: 0, wait: 0 };
+  if (override?.status === 'absent' && diff >= 0) {
+    return { phase: 'absent', serving: null, ahead: null, wait: null, daysLeft: diff, note: override.note };
   }
   if (diff > 0) {
     return { phase: 'scheduled', serving: null, ahead: myNumber - 1, wait: null, daysLeft: diff };
   }
   if (diff < 0) return { phase: 'done', serving: null, ahead: 0, wait: 0 };
+
+  const control = getQueueControl(ticket.doctorId, ticket.date);
+  if (control?.serving) {
+    const serving = control.serving;
+    if (serving === myNumber) return { phase: 'called', serving, ahead: 0, wait: 0, live: true };
+    if (serving > myNumber) return { phase: 'passed', serving, ahead: 0, wait: 0, live: true };
+    const ahead = myNumber - serving - 1;
+    return { phase: 'ongoing', serving, ahead, wait: (ahead + 1) * perPatient, live: true };
+  }
 
   const nowMin = minutesOfDay(now);
   const start = slotStartMinutes(slot);
@@ -237,17 +304,31 @@ export const getQueueProgress = (ticket, now) => {
       phase: 'waiting',
       serving: 0,
       ahead: myNumber - 1,
-      wait: start - nowMin + (myNumber - 1) * MINUTES_PER_PATIENT,
+      wait: start - nowMin + (myNumber - 1) * perPatient,
+      delay: slot.delay,
     };
   }
   if (nowMin >= end) return { phase: 'done', serving: myNumber, ahead: 0, wait: 0 };
 
-  const serving = Math.max(1, Math.floor((nowMin - start) / MINUTES_PER_PATIENT) + 1);
+  const serving = Math.max(1, Math.floor((nowMin - start) / perPatient) + 1);
   if (serving >= myNumber) {
     return { phase: serving === myNumber ? 'called' : 'passed', serving, ahead: 0, wait: 0 };
   }
   const ahead = myNumber - serving - 1;
-  return { phase: 'ongoing', serving, ahead, wait: (ahead + 1) * MINUTES_PER_PATIENT };
+  return { phase: 'ongoing', serving, ahead, wait: (ahead + 1) * perPatient };
+};
+
+// Nomor yang sedang dilayani pada sebuah sesi hari ini (panel admin atau simulasi)
+export const getServingNumber = (doctorId, dateISO, slot, now, filled) => {
+  const override = getOverride(doctorId, dateISO);
+  if (override?.status === 'absent') return null;
+  const control = getQueueControl(doctorId, dateISO);
+  if (control?.serving) return control.serving;
+  const effective = getEffectiveSlot(slot, override);
+  const nowMin = minutesOfDay(now);
+  if (nowMin < slotStartMinutes(effective) || nowMin >= slotEndMinutes(effective)) return null;
+  const n = Math.floor((nowMin - slotStartMinutes(effective)) / getMinutesPerPatient()) + 1;
+  return Math.max(1, Math.min(n, Math.max(1, filled)));
 };
 
 export const formatQueueNumber = (prefix, number) =>

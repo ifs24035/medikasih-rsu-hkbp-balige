@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FiCalendar, FiClipboard, FiClock, FiPlus, FiXCircle } from 'react-icons/fi';
+import { FiAlertTriangle, FiCalendar, FiClipboard, FiClock, FiPlus, FiRadio, FiXCircle } from 'react-icons/fi';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import EmptyState from '../../../components/EmptyState';
@@ -14,7 +14,8 @@ import {
   relativeDayLabel,
   startOfDay,
 } from '../../../helpers/dateHelper';
-import { formatHours, formatQueueNumber, getQueueProgress } from '../../../helpers/scheduleHelper';
+import { getOverride } from '../../../helpers/adminConfig';
+import { formatHours, formatQueueNumber, getEffectiveSlot, getQueueProgress } from '../../../helpers/scheduleHelper';
 import { firstName, showConfirmDialog, showToast } from '../../../helpers/toolsHelper';
 import useMyTickets from '../../../hooks/useMyTickets';
 import useNow from '../../../hooks/useNow';
@@ -30,6 +31,7 @@ const PHASE_TEXT = {
   passed: 'Nomor Anda sudah terlewati, hubungi petugas loket',
   done: 'Sesi praktik telah selesai',
   cancelled: 'Janji temu dibatalkan',
+  absent: 'Dokter berhalangan hadir. Silakan jadwalkan ulang kunjungan Anda',
 };
 
 function QueuePage() {
@@ -46,6 +48,9 @@ function QueuePage() {
   const progress = active ? getQueueProgress(active, now) : null;
   const activeDate = active ? parseISODate(active.date) : null;
   const prefix = active ? getPoliById(active.poliId)?.prefix : '';
+  const override = active ? getOverride(active.doctorId, active.date) : null;
+  const effectiveSlot = active ? getEffectiveSlot({ start: active.start, end: active.end }, override) : null;
+  const showOwnNumber = progress && ['scheduled', 'absent'].includes(progress.phase);
 
   const handleCancel = async (ticket) => {
     const ok = await showConfirmDialog(
@@ -112,11 +117,11 @@ function QueuePage() {
           <div className="space-y-5 lg:col-span-8">
             <div className="rounded-2xl bg-brand-500 p-6 text-white shadow-sm sm:p-7">
               <div className="flex items-center justify-between gap-2 text-xs font-semibold text-white/80">
-                <span>{progress.phase === 'scheduled' ? 'NOMOR ANTREAN ANDA' : 'SEDANG DILAYANI'}</span>
+                <span>{showOwnNumber ? 'NOMOR ANTREAN ANDA' : 'SEDANG DILAYANI'}</span>
                 <span className="rounded-full bg-white/15 px-3 py-1 text-white">Poli {active.poliName}</span>
               </div>
               <p className="mt-3 text-5xl font-extrabold tracking-tight sm:text-6xl">
-                {progress.phase === 'scheduled'
+                {showOwnNumber
                   ? active.number
                   : progress.serving
                     ? formatQueueNumber(prefix, progress.serving)
@@ -124,14 +129,42 @@ function QueuePage() {
               </p>
               <p className="mt-2 text-sm text-white/85">{PHASE_TEXT[progress.phase]}</p>
               <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-4 text-xs text-white/80">
-                <span>Pembaruan {formatClock(now)} WIB</span>
+                <span className="inline-flex items-center gap-1.5">
+                  {progress.live && <FiRadio className="h-3.5 w-3.5" />}
+                  {progress.live ? 'Dipanggil langsung oleh petugas' : 'Pembaruan'} {formatClock(now)} WIB
+                </span>
                 <span>{formatLongDate(activeDate)}</span>
               </div>
             </div>
 
+            {override?.status === 'absent' && (
+              <div className="flex items-start gap-3 rounded-2xl border border-accent-200 bg-accent-50 p-4 sm:p-5">
+                <FiAlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-accent-500" />
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-accent-700">{active.doctorName} berhalangan pada tanggal ini</p>
+                  <p className="mt-0.5 text-xs text-accent-700/90">{override.note || 'Praktik ditiadakan oleh rumah sakit.'} Batalkan tiket ini lalu pilih jadwal lain.</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" onClick={() => handleCancel(active)} className="btn-secondary px-4 py-2 text-xs">Batalkan tiket</button>
+                    <Link to={`/janji-temu?poli=${active.poliId}`} className="btn-primary px-4 py-2 text-xs">Pilih jadwal lain</Link>
+                  </div>
+                </div>
+              </div>
+            )}
+            {override?.status === 'late' && (
+              <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
+                <FiClock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-amber-800">Dokter terlambat ±{override.delay} menit</p>
+                  <p className="mt-0.5 text-xs text-amber-800/90">
+                    Praktik diperkirakan mulai {formatHours(effectiveSlot)} WIB. {override.note}
+                  </p>
+                </div>
+              </div>
+            )}
+
             <div className="card p-5 sm:p-6">
               <h2 className="text-base font-bold text-slate-900">
-                {progress.phase === 'scheduled' ? 'Kunjungan Anda sudah terjadwal' : 'Giliran Anda semakin dekat'}
+                {progress.phase === 'scheduled' ? 'Kunjungan Anda sudah terjadwal' : progress.phase === 'absent' ? 'Kunjungan perlu dijadwalkan ulang' : 'Giliran Anda semakin dekat'}
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
                 {progress.phase === 'scheduled'
@@ -151,7 +184,11 @@ function QueuePage() {
                 </div>
                 <div className="col-span-2 sm:col-span-1">
                   <p className="text-xl font-extrabold text-slate-900 sm:text-2xl">
-                    {progress.wait !== null && progress.wait !== undefined ? `± ${progress.wait} menit` : `${progress.daysLeft} hari lagi`}
+                    {progress.phase === 'absent'
+                      ? '—'
+                      : progress.wait !== null && progress.wait !== undefined
+                        ? `± ${progress.wait} menit`
+                        : `${progress.daysLeft} hari lagi`}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-400">Estimasi waktu tunggu</p>
                 </div>
@@ -202,7 +239,11 @@ function QueuePage() {
             <div className="card space-y-4 p-5 sm:p-6">
               <div className="flex items-center justify-between">
                 <span className="eyebrow">Kunjungan Anda</span>
-                <StatusBadge type="available" label="Terkonfirmasi" />
+                {override?.status === 'absent' ? (
+                  <StatusBadge type="absent" label="Dokter berhalangan" />
+                ) : (
+                  <StatusBadge type="available" label="Terkonfirmasi" />
+                )}
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900">{active.patientName}</h3>
@@ -212,7 +253,7 @@ function QueuePage() {
                 <p className="text-sm font-bold text-slate-900">{active.doctorName}</p>
                 <p>Poli {active.poliName}</p>
                 <p className="flex items-center gap-1.5"><FiCalendar className="h-3.5 w-3.5" /> {formatLongDate(activeDate)}</p>
-                <p className="flex items-center gap-1.5"><FiClock className="h-3.5 w-3.5" /> {formatHours(active)} WIB</p>
+                <p className="flex items-center gap-1.5"><FiClock className="h-3.5 w-3.5" /> {formatHours(effectiveSlot)} WIB{effectiveSlot.delay ? ' (bergeser)' : ''}</p>
               </div>
               <button type="button" onClick={() => setModalTicket(active)} className="btn-primary w-full py-3">
                 Lihat & Download Tiket
@@ -242,8 +283,8 @@ function QueuePage() {
                   </p>
                 </div>
                 <StatusBadge
-                  type={t.status === 'cancelled' ? 'cancelled' : 'finished'}
-                  label={t.status === 'cancelled' ? 'Dibatalkan' : 'Selesai'}
+                  type={{ cancelled: 'cancelled', served: 'served', noshow: 'noshow' }[t.status] || 'finished'}
+                  label={{ cancelled: t.cancelledBy === 'admin' ? 'Dibatalkan RS' : 'Dibatalkan', served: 'Selesai dilayani', noshow: 'Tidak hadir' }[t.status] || 'Selesai'}
                 />
               </div>
             ))}

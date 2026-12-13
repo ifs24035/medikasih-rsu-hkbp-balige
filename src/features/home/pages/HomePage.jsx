@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import {
   FiActivity,
+  FiAlertTriangle,
   FiArrowRight,
+  FiInfo,
   FiCalendar,
   FiClock,
   FiGrid,
-  FiHeart,
   FiLock,
   FiSearch,
   FiUser,
@@ -32,6 +33,7 @@ import {
   getScheduleForDate,
   getSessionStatus,
 } from '../../../helpers/scheduleHelper';
+import { getActiveAnnouncements } from '../../../helpers/adminConfig';
 import useMyTickets from '../../../hooks/useMyTickets';
 import useNow from '../../../hooks/useNow';
 import ScheduleEntryRow from '../../schedule/components/ScheduleEntryRow';
@@ -77,6 +79,8 @@ function HomePage() {
   const authUser = useSelector((state) => state.authUser);
   const tickets = useSelector((state) => state.tickets);
   const myTickets = useMyTickets();
+  const adminConfig = useSelector((state) => state.adminConfig);
+  const announcements = getActiveAnnouncements(adminConfig, todayISO);
   const [keyword, setKeyword] = useState('');
   const [selectedISO, setSelectedISO] = useState(todayISO);
 
@@ -110,6 +114,26 @@ function HomePage() {
 
   return (
     <div className="animate-fade-in space-y-8 lg:space-y-10">
+      {announcements.length > 0 && (
+        <section aria-label="Pengumuman rumah sakit" className="space-y-2.5">
+          {announcements.slice(0, 3).map((a) => (
+            <div
+              key={a.id}
+              className={`flex items-start gap-3 rounded-2xl border p-4 ${a.level === 'penting' ? 'border-accent-200 bg-accent-50' : 'border-brand-100 bg-brand-50'}`}
+            >
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white ${a.level === 'penting' ? 'bg-accent-500' : 'bg-brand-500'}`}>
+                {a.level === 'penting' ? <FiAlertTriangle className="h-4 w-4" /> : <FiInfo className="h-4 w-4" />}
+              </span>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold tracking-wide text-slate-500 uppercase">Pengumuman RSU HKBP Balige</p>
+                <p className="text-sm font-bold text-slate-900">{a.title}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-600">{a.message}</p>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
       {/* HERO */}
       <section className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
         <div className="flex flex-col justify-center py-2 lg:col-span-8">

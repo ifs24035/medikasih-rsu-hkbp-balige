@@ -19,9 +19,10 @@ function NotificationsPage() {
   const dispatch = useDispatch();
   const readIds = useSelector((state) => state.readNotifications);
   const myTickets = useMyTickets();
+  const adminConfig = useSelector((state) => state.adminConfig);
   const [filter, setFilter] = useState('semua');
 
-  const all = useMemo(() => buildNotifications(myTickets), [myTickets]);
+  const all = useMemo(() => buildNotifications(myTickets, adminConfig), [myTickets, adminConfig]);
   const list = all.filter((n) => filter === 'semua' || n.category === filter);
   const unread = all.filter((n) => !readIds.includes(n.id));
 

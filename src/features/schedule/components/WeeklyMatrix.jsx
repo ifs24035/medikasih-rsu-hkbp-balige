@@ -44,14 +44,15 @@ function WeeklyMatrix({ doctors, days, now, tickets, todayISO }) {
                       const status = getSessionStatus({ doctor, slot, date: iso }, now, tickets);
                       const tone = status.bookable
                         ? 'bg-brand-50 text-brand-700 hover:bg-brand-100'
-                        : status.type === 'full'
+                        : ['full', 'absent'].includes(status.type)
                           ? 'bg-accent-50 text-accent-600'
                           : 'bg-slate-100 text-slate-400 line-through';
                       const content = (
                         <>
-                          <span className="block font-bold whitespace-nowrap">{formatHours(slot)}</span>
+                          <span className="block font-bold whitespace-nowrap">{formatHours(status.slot || slot)}</span>
                           <span className="block text-[10px] font-medium opacity-80">
-                            {status.type === 'full' ? 'Penuh' : status.bookable ? `Sisa ${status.quota.remaining}` : 'Selesai'}
+                            {{ full: 'Penuh', absent: 'Berhalangan', blocked: 'Ditutup', late: `Terlambat · sisa ${status.quota.remaining}` }[status.type] ||
+                              (status.bookable ? `Sisa ${status.quota.remaining}` : 'Selesai')}
                           </span>
                         </>
                       );

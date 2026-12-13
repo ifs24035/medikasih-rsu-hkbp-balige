@@ -22,7 +22,7 @@ function ScheduleEntryRow({ entry, status, compact = false }) {
           Poli {entry.poli.name}
         </Link>
         <p className="flex items-center gap-1.5 text-xs text-slate-500 md:mt-0.5">
-          <FiClock className="h-3.5 w-3.5" /> {formatHours(entry.slot)} WIB
+          <FiClock className="h-3.5 w-3.5" /> {formatHours(status.slot || entry.slot)} WIB
         </p>
       </div>
       <div className="flex items-center justify-between gap-3 md:col-span-3 md:justify-end">

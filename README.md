@@ -13,7 +13,32 @@ npm run dev        # buka http://localhost:3000
 
 Perintah lain: `npm run build` (build produksi ke `dist/`), `npm run preview`, `npm run test`, `npm run lint`.
 
-**Akun demo:** Nama `Nadia Situmorang` · Kata sandi `nadia123` (atau daftar akun pasien baru).
+**Akun demo pasien:** Nama `Nadia Situmorang` · Kata sandi `nadia123` (atau daftar akun pasien baru) → `/auth/login`
+**Akun demo admin:** Nama pengguna `admin` · Kata sandi `admin123` → `/admin/login`
+
+## Panel Admin (v2.1)
+
+Petugas pendaftaran dapat mengelola dan memantau MediKasih melalui `/admin` (tautan juga ada di halaman login pasien dan footer).
+
+| Menu | Rute | Fungsi |
+|------|------|--------|
+| Dasbor | `/admin` | Ringkasan hari ini: total antrean, menunggu, selesai, poli buka; sesi praktik beserta kuota & nomor dilayani; daftar "perlu perhatian"; grafik pendaftar 7 hari; aktivitas terbaru |
+| Kelola Antrean | `/admin/antrean` | Pilih tanggal & dokter, **panggil berikutnya**, panggil ulang (dengan suara), tandai **selesai / tidak hadir**, kembalikan status, batalkan janji online, daftarkan **pasien loket** |
+| Jadwal & Status Dokter | `/admin/jadwal` | Ubah status sesi 14 hari ke depan: **normal, dokter terlambat (geser jam), pendaftaran ditutup, dokter berhalangan**, kuota khusus per sesi, pesan untuk pasien |
+| Data Pasien | `/admin/pasien` | Daftar akun pasien (NIK disamarkan), pencarian, detail profil & riwayat janji |
+| Poli & Dokter | `/admin/poli-dokter` | Data induk 13 poli & 21 dokter beserta jadwal mingguan |
+| Pengumuman | `/admin/pengumuman` | Terbitkan/ubah/nonaktifkan pengumuman (informasi/penting, batas tayang) |
+| Laporan | `/admin/laporan` | Rekap 7/14/30 hari: pendaftar per hari, per poli, komposisi penjamin, tingkat kehadiran; **unduh CSV** |
+| Pengaturan | `/admin/pengaturan` | Kuota default per sesi, menit per pasien, suara panggilan, **kembalikan data demo** |
+
+**Terhubung langsung ke sisi pasien:** nomor yang dipanggil admin menjadi nomor "sedang dilayani" di halaman Antrean Online
+dan Status Klinik; status dokter terlambat/berhalangan tampil di jadwal, kalender janji temu, tiket, dan notifikasi pasien;
+pengumuman tampil di beranda & notifikasi. Buka panel admin dan halaman pasien di dua tab — perubahan tersinkron otomatis
+tanpa memuat ulang (event `storage`).
+
+Antrean pada panel admin menggabungkan tiket nyata dari sistem dengan pendaftar berlabel **simulasi** (mewakili pasien dari
+loket/perangkat lain). Karena belum ada backend, login admin & data masih tersimpan di browser — pada penerapan nyata
+autentikasi dan data wajib dipindahkan ke server.
 
 ## Tiga perbaikan dari hasil wawancara (25 pengguna)
 
@@ -30,11 +55,13 @@ Rentang dapat diubah di `src/data/hospitalData.js` (`BOOKING_RANGE_DAYS`, `SCHED
 ```
 src/
 ├── data/hospitalData.js        # Data poli, dokter & jadwal (dari docs/Jadwal_Poli_RSU_HKBP_Balige.xlsx)
-├── helpers/                    # dateHelper, scheduleHelper (status, kuota, antrean), storage, ticket PNG, dialog
+├── helpers/                    # dateHelper, scheduleHelper (status, kuota, antrean), adminConfig, queueBuilder, storage, ticket PNG, dialog
 ├── hooks/                      # useInput, useNow (jam live), useMyTickets
 ├── components/                 # Modal, StatusBadge, PageHeader, DoctorAvatar, ProtectedRoute, dll.
 ├── layouts/MainLayout.jsx      # Navbar, menu ponsel, navigasi bawah (mobile), footer
+├── layouts/AdminLayout.jsx     # Sidebar admin (desktop), drawer + navigasi bawah (ponsel/tablet)
 ├── features/
+│   ├── admin/                  # Panel admin: halaman, komponen, state Redux (adminUser, adminConfig)
 │   ├── auth/                   # Login, daftar pasien, state Redux akun
 │   ├── home/                   # Beranda
 │   ├── schedule/               # Jadwal dokter (Perbaikan #1)
@@ -56,7 +83,7 @@ src/
 
 ## Catatan
 
-- Kuota & nomor yang sedang dilayani merupakan **simulasi** (deterministik per dokter & tanggal) karena belum ada backend.
+- Selama petugas belum memanggil antrean dari panel admin, nomor yang sedang dilayani diperkirakan otomatis dari jam praktik; pendaftar dari kanal lain merupakan **simulasi** (deterministik per dokter & tanggal) karena belum ada backend.
 - Jadwal dapat berubah sewaktu-waktu; perbarui `src/data/hospitalData.js` bila RSU merilis jadwal baru.
 
 ## Deploy ke Vercel

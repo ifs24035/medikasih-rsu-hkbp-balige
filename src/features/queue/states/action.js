@@ -119,6 +119,59 @@ export const asyncCancelTicket = (id) => (dispatch, getState) => {
   return { success: true, message: 'Janji temu telah dibatalkan.' };
 };
 
+// ===== Aksi oleh admin/petugas =====
+// Pendaftaran pasien di loket (walk-in) langsung ke antrean sesi tertentu
+export const asyncAdminCreateTicket =
+  ({ doctorId, date, patientName, rm, payment, complaint, ownerRm }) =>
+  (dispatch, getState) => {
+    const { tickets } = getState();
+    const doctor = getDoctorById(doctorId);
+    const poli = doctor && getPoliById(doctor.poliId);
+    const dateObj = parseISODate(date);
+    const slot = doctor && dateObj && getDoctorSlotsOnDate(doctor, dateObj)[0];
+    if (!doctor || !slot) return { success: false, message: 'Sesi praktik tidak ditemukan.' };
+    if (!patientName?.trim()) return { success: false, message: 'Nama pasien wajib diisi.' };
+    const now = new Date();
+    const booked = countBookings(tickets, doctorId, date);
+    const quota = getQuotaInfo(doctorId, date, startOfDay(now), booked);
+    if (quota.isFull) return { success: false, message: 'Kuota sesi ini sudah penuh. Tambah kuota di menu Jadwal & Status.' };
+    const queueNo = quota.filled + 1;
+    const ticket = {
+      id: `tkt-${Date.now()}`,
+      code: randomCode(),
+      ownerRm: ownerRm || `LOKET-${Date.now()}`,
+      patientName: patientName.trim(),
+      rm: rm?.trim() || 'Pasien baru (loket)',
+      poliId: poli.id,
+      poliName: poli.name,
+      doctorId: doctor.id,
+      doctorName: doctor.name,
+      date,
+      start: slot.start,
+      end: slot.end,
+      queueNo,
+      number: formatQueueNumber(poli.prefix, queueNo),
+      complaint: complaint || '',
+      payment: payment || 'Umum / Mandiri',
+      status: 'active',
+      source: 'loket',
+      createdAt: now.toISOString(),
+    };
+    saveTickets(dispatch, [ticket, ...tickets]);
+    return { success: true, message: `Pasien didaftarkan dengan nomor ${ticket.number}.`, ticket };
+  };
+
+export const asyncAdminCancelTicket = (id, reason) => (dispatch, getState) => {
+  const { tickets } = getState();
+  const next = tickets.map((t) =>
+    t.id === id
+      ? { ...t, status: 'cancelled', cancelledBy: 'admin', cancelReason: reason || 'Dibatalkan oleh petugas', cancelledAt: new Date().toISOString() }
+      : t,
+  );
+  saveTickets(dispatch, next);
+  return { success: true, message: 'Janji temu pasien dibatalkan.' };
+};
+
 export const asyncMarkNotificationsRead = (ids) => (dispatch, getState) => {
   const merged = Array.from(new Set([...getState().readNotifications, ...ids]));
   setLocal(STORAGE_KEYS.readNotifications, merged);

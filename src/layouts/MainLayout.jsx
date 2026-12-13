@@ -47,14 +47,15 @@ function MainLayout() {
   const authUser = useSelector((state) => state.authUser);
   const readIds = useSelector((state) => state.readNotifications);
   const myTickets = useMyTickets();
+  const adminConfig = useSelector((state) => state.adminConfig);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef(null);
 
   const unreadCount = useMemo(() => {
     if (!isAuthLogin) return 0;
-    return buildNotifications(myTickets).filter((n) => !readIds.includes(n.id)).length;
-  }, [isAuthLogin, myTickets, readIds]);
+    return buildNotifications(myTickets, adminConfig).filter((n) => !readIds.includes(n.id)).length;
+  }, [isAuthLogin, myTickets, readIds, adminConfig]);
 
   // Tutup menu setiap berpindah halaman (pola "adjust state on prop change")
   const [lastPath, setLastPath] = useState(location.pathname);
@@ -261,7 +262,10 @@ function MainLayout() {
             <HkbpLogo className="h-5 w-5" />
             © {new Date().getFullYear()} MediKasih · Rumah Sakit Umum HKBP Balige. Melayani dengan kasih.
           </p>
-          <p>Jadwal poli bersumber dari data RSU HKBP Balige · Antrean merupakan simulasi.</p>
+          <p>
+            Jadwal poli bersumber dari data RSU HKBP Balige ·{' '}
+            <Link to="/admin/login" className="font-semibold text-slate-500 hover:text-brand-600">Masuk petugas/admin</Link>
+          </p>
         </footer>
       </div>
 

@@ -107,7 +107,9 @@ function BookingPage() {
     if (!list.length) return { state: 'closed', note: 'Dokter tidak praktik' };
     const bookable = list.find((x) => x.status.bookable);
     if (bookable) return { state: 'available', note: bookable.status.sub };
+    if (list.some((x) => x.status.type === 'absent')) return { state: 'full', note: 'Dokter berhalangan' };
     if (list.some((x) => x.status.type === 'full')) return { state: 'full', note: 'Kuota penuh' };
+    if (list.some((x) => x.status.type === 'blocked')) return { state: 'finished', note: 'Pendaftaran ditutup' };
     return { state: 'finished', note: 'Sesi sudah berakhir' };
   };
 
@@ -355,7 +357,7 @@ function BookingPage() {
                             >
                               <span>
                                 <span className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
-                                  <FiClock className="h-4 w-4 text-brand-500" /> {formatHours(slot)} WIB
+                                  <FiClock className="h-4 w-4 text-brand-500" /> {formatHours(status.slot || slot)} WIB
                                 </span>
                                 <span className="mt-0.5 block text-[11px] text-slate-500">{status.sub}</span>
                               </span>

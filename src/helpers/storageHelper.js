@@ -22,6 +22,8 @@ export const STORAGE_KEYS = {
   session: 'medikasih_session_user',
   tickets: 'medikasih_tickets',
   readNotifications: 'medikasih_read_notifications',
+  adminConfig: 'medikasih_admin_config',
+  adminSession: 'medikasih_admin_session',
 };
 
 export const getLocal = (key, fallback) => read(window.localStorage, key, fallback);

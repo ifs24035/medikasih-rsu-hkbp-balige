@@ -57,8 +57,8 @@ function PortalPage() {
         </span>
       </span>
       <StatusBadge
-        type={t.status === 'cancelled' ? 'cancelled' : upcoming.includes(t) ? 'available' : 'finished'}
-        label={t.status === 'cancelled' ? 'Dibatalkan' : upcoming.includes(t) ? 'Terjadwal' : 'Selesai'}
+        type={{ cancelled: 'cancelled', served: 'served', noshow: 'noshow' }[t.status] || (upcoming.includes(t) ? 'available' : 'finished')}
+        label={{ cancelled: t.cancelledBy === 'admin' ? 'Dibatalkan RS' : 'Dibatalkan', served: 'Selesai dilayani', noshow: 'Tidak hadir' }[t.status] || (upcoming.includes(t) ? 'Terjadwal' : 'Selesai')}
       />
     </button>
   );
